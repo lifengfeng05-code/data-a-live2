@@ -1,0 +1,18 @@
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -2172,5 +2172,7 @@
+     __unused IOExternalMethodDispatch *dispatch, __unused OSObject *target,
+     __unused void *reference)
+ {
++	/* PATCH 0386: who asks the framebuffer for what. */
++	printf("PANDORA FBUC: sel %u\n", selector);
+ 	IOReturn ret = kIOReturnSuccess;
+ 	uint64_t out[2] = { 0, 0 };
+@@ -2107,5 +2107,6 @@
+ bool
+ IOMobileFramebufferUserClient::start(IOService *provider)
+ {
++	printf("PANDORA FBUC: user client started\n");
+ 	fFB = OSDynamicCast(AppleCLCD, provider);
+ 	if (fFB == NULL || !IOUserClient::start(provider)) {
