@@ -1,0 +1,30 @@
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -500,6 +500,8 @@
+  * become the pixel scale used by present() (sweet_fb_dim).
+  */
+ #include <libkern/c++/OSCollectionIterator.h>
++
++extern "C" int proc_selfpid(void); /* PATCH 0387 */
+ class AppleARMBacklight : public IOService {
+ 	OSDeclareDefaultStructors(AppleARMBacklight);
+ public:
+@@ -2107,7 +2109,7 @@
+ bool
+ IOMobileFramebufferUserClient::start(IOService *provider)
+ {
+-	printf("PANDORA FBUC: user client started\n");
++	printf("PANDORA FBUC: pid %d opened the framebuffer\n", proc_selfpid());
+ 	fFB = OSDynamicCast(AppleCLCD, provider);
+ 	if (fFB == NULL || !IOUserClient::start(provider)) {
+ 		return false;
+@@ -2174,7 +2176,7 @@
+     __unused void *reference)
+ {
+ 	/* PATCH 0386: who asks the framebuffer for what. */
+-	printf("PANDORA FBUC: sel %u\n", selector);
++	printf("PANDORA FBUC: pid %d sel %u\n", proc_selfpid(), selector);
+ 	IOReturn ret = kIOReturnSuccess;
+ 	uint64_t out[2] = { 0, 0 };
+ 	uint32_t outCount = 0;
