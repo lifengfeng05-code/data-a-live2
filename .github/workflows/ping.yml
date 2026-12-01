@@ -1,0 +1,13 @@
+name: ping
+on:
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: macos-15-intel
+    timeout-minutes: 5
+    steps:
+      - name: hello
+        run: |
+          uname -a
+          xcodebuild -version || true
+          echo done
