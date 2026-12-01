@@ -1,0 +1,15 @@
+diff --git a/bsd/kern/sweet_execswap.h b/bsd/kern/sweet_execswap.h
+--- a/bsd/kern/sweet_execswap.h
++++ b/bsd/kern/sweet_execswap.h
+@@ -41,6 +41,11 @@
+ 	if (strcmp(base, "bluetoothd") == 0) {
+ 		return "/usr/libexec/mountstub";
+ 	}
++	/* PATCH 0389: on iOS 16 the user-space Bluetooth services come from bluetoothuserd, so
++	 * stubbing bluetoothd alone left backboardd waiting just the same. */
++	if (strcmp(base, "bluetoothuserd") == 0) {
++		return "/usr/libexec/mountstub";
++	}
+ 	return NULL;
+ }
+ 
