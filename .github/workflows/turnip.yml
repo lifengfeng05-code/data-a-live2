@@ -30,7 +30,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-14
     timeout-minutes: 90
     permissions:
       contents: write         # the rolling turnip-ci pre-release
@@ -173,7 +173,21 @@ jobs:
           cp NativeAdrenoMetal.bundle/Info.plist NativeAdrenoMetal.Info.plist
           cp SHA256SUMS SHA256SUMS.metal
           python3 -c 'import lzma,sys; open(sys.argv[1]+".xz","wb").write(lzma.compress(open(sys.argv[1],"rb").read(),preset=9))' NativeAdrenoMetal
-          gh release upload turnip-ci NativeAdrenoMetal NativeAdrenoMetal.xz NativeAdrenoMetal.Info.plist mtltest SHA256SUMS.metal --clobber
+          for f in NativeAdrenoMetal NativeAdrenoMetal.xz NativeAdrenoMetal.Info.plist SHA256SUMS.metal; do
+            [ -f "$f" ] && gh release upload turnip-ci "$f" --clobber || echo "skip $f"
+          done
+          [ -f mtltest ] && gh release upload turnip-ci mtltest --clobber || echo "skip mtltest"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metal-plugin
+          path: |
+            out/metal/NativeAdrenoMetal.bundle
+            out/metal/NativeAdrenoMetal
+            out/metal/NativeAdrenoMetal.Info.plist
+            out/metal/SHA256SUMS
+          if-no-files-found: warn
 
       # The Metal build log on the pre-release too (artifacts need a sign-in; the release does not).
       - name: Metal log to the pre-release
