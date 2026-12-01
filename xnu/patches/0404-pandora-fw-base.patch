@@ -1,0 +1,44 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -2283,6 +2283,20 @@
+ static struct { uint64_t file, part, count; } pf_ext[PF_MAX_EXTENTS];
+ static unsigned pf_next;
+ static uint64_t pf_blocks;
++/* PATCH 0404: absolute LBA of the pack's partition, from pandora_fw_base. */
++static uint64_t pf_abs_base;
++static uint64_t
++pf_limit(void)
++{
++	if (pf_abs_base == 0) {
++		uint64_t base = 0;
++		if (PE_parse_boot_argn("pandora_fw_base", &base, sizeof(base)) && base) {
++			pf_abs_base = base;
++			printf("PANDORA FW: pack base LBA %llu\n", (unsigned long long)base);
++		}
++	}
++	return pf_abs_base ? ~(uint64_t)0 : pf_part_blocks;
++}
+ 
+ static void
+ pf_load_extents(void)
+@@ -2301,8 +2315,8 @@
+ 	uint64_t want = *blocks, pos = 0;
+ 	for (unsigned i = 0; i < n && pos < want; i++) {
+ 		uint64_t file = ext[3 * i], part = ext[3 * i + 1], count = ext[3 * i + 2];
+-		if (file != pos || count == 0 || part >= pf_part_blocks ||
+-		    count > pf_part_blocks - part) {
++		if (file != pos || count == 0 || part >= pf_limit() ||
++		    count > pf_limit() - part) {
+ 			printf("PANDORA FW: extent %u file %llu part %llu count %llu partition %llu blocks\n", i,
+ 			    (unsigned long long)file, (unsigned long long)part, (unsigned long long)count,
+ 			    (unsigned long long)fx_part_blocks);
+@@ -2332,7 +2346,7 @@
+ 	for (unsigned i = 0; i < pf_next; i++) {
+ 		if (blk >= pf_ext[i].file && blk - pf_ext[i].file < pf_ext[i].count) {
+ 			uint64_t off = blk - pf_ext[i].file;
+-			*lba = fx_part_first + pf_ext[i].part + off;
++			*lba = (pf_abs_base ? pf_abs_base : fx_part_first) + pf_ext[i].part + off;
+ 			*run = pf_ext[i].count - off;
+ 			return true;
+ 		}
