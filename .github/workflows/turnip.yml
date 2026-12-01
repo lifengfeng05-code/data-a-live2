@@ -5,32 +5,10 @@ name: turnip
 # ABI header are fetched at pinned commits; nothing from them is committed here.
 on:
   workflow_dispatch:
-  # A push that touches the build also starts it (the repository is public: no minute limit)
-  push:
-    paths:
-      - .github/workflows/turnip.yml
-      - tools/turnip/**
-      - tools/vktest/**
-      - tools/metal/**
-      - wsl/adreno/NativeAdrenoABI.h
-
-concurrency:
-  group: turnip-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  UNIXNU_SHA: 1a01c2afa197d975d04da892325c56b6b14aaecb
-  NATIVEADRENO_SHA: b686b9054f57d393c80195b82568a09f8ca106a2
-  MESA_SHA: 85fda3b36405bcaea8bffc64aa4f2651dc90770d
-  # UniXNU's pins for its Metal plugin (drivers/NativeMetal submodule, gpu-metal-vulkan-inputs.json)
-  NATIVEMETAL_SHA: c6d29caad6d880cc8204ebe3bc34d77479a3255d
-  M2V_SHA: 720ef1ce9ae2a2068999a8675717418b9416283e
-  ADRENOPM4_SHA: 445f8fe6d115738352b9d78dc70af6d61aa7f62f
-  NATIVEMOBILEDISPLAY_SHA: 8666a9950c9699b368931d18cac92c0fdb2ce9c0
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15-intel
     timeout-minutes: 90
     permissions:
       contents: write         # the rolling turnip-ci pre-release
@@ -56,8 +34,10 @@ jobs:
           }
           fetch unixnu https://github.com/UniXNU/UniXNU.git "$UNIXNU_SHA"
           fetch nativeadreno https://github.com/UniXNU/NativeAdreno.git "$NATIVEADRENO_SHA"
-          fetch mesa https://chromium.googlesource.com/external/gitlab.freedesktop.org/mesa/mesa "$MESA_SHA" ||
-            fetch mesa https://gitlab.freedesktop.org/mesa/mesa.git "$MESA_SHA"
+          fetch mesa https://gitlab.freedesktop.org/mesa/mesa.git "$MESA_SHA" ||
+            fetch mesa https://github.com/mesa3d/mesa.git "$MESA_SHA" ||
+            fetch mesa https://chromium.googlesource.com/external/gitlab.freedesktop.org/mesa/mesa "$MESA_SHA"
+          [ -f mesa/meson.build ] || { echo 'mesa tree is empty'; exit 1; }
           venv/bin/pip install -q -r unixnu/scripts/requirements-adreno-compiler.txt
           for p in $(python3 -c 'import json; print(" ".join(json.load(open("unixnu/scripts/data/adreno-compiler-inputs.json"))["patches"]))'); do
             echo "== $p"
@@ -173,21 +153,8 @@ jobs:
           cp NativeAdrenoMetal.bundle/Info.plist NativeAdrenoMetal.Info.plist
           cp SHA256SUMS SHA256SUMS.metal
           python3 -c 'import lzma,sys; open(sys.argv[1]+".xz","wb").write(lzma.compress(open(sys.argv[1],"rb").read(),preset=9))' NativeAdrenoMetal
-          for f in NativeAdrenoMetal NativeAdrenoMetal.xz NativeAdrenoMetal.Info.plist SHA256SUMS.metal; do
-            [ -f "$f" ] && gh release upload turnip-ci "$f" --clobber || echo "skip $f"
-          done
-          [ -f mtltest ] && gh release upload turnip-ci mtltest --clobber || echo "skip mtltest"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: metal-plugin
-          path: |
-            out/metal/NativeAdrenoMetal.bundle
-            out/metal/NativeAdrenoMetal
-            out/metal/NativeAdrenoMetal.Info.plist
-            out/metal/SHA256SUMS
-          if-no-files-found: warn
+          gh release upload turnip-ci NativeAdrenoMetal NativeAdrenoMetal.xz NativeAdrenoMetal.Info.plist mtltest SHA256SUMS.metal --clobber
+          tar czf NativeAdrenoMetal.bundle.tgz NativeAdrenoMetal.bundle && gh release upload turnip-ci NativeAdrenoMetal.bundle.tgz --clobber || echo skip-bundle
 
       # The Metal build log on the pre-release too (artifacts need a sign-in; the release does not).
       - name: Metal log to the pre-release
