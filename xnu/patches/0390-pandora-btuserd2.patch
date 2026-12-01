@@ -1,0 +1,16 @@
+diff --git a/bsd/kern/sweet_execswap.h b/bsd/kern/sweet_execswap.h
+--- a/bsd/kern/sweet_execswap.h
++++ b/bsd/kern/sweet_execswap.h
+@@ -39,7 +39,12 @@
+ 	 * never times out on this kernel. bluetoothd has nothing to talk to here, so let it be the
+ 	 * stub: the lookup fails fast and backboardd goes on to the window server. */
+ 	if (strcmp(base, "bluetoothd") == 0) {
+ 		return "/usr/libexec/mountstub";
+ 	}
++	/* PATCH 0390: on iOS 16 the user-space Bluetooth services come from bluetoothuserd, so
++	 * stubbing bluetoothd alone left backboardd waiting just the same. */
++	if (strcmp(base, "bluetoothuserd") == 0) {
++		return "/usr/libexec/mountstub";
++	}
+ 	return NULL;
+ }
