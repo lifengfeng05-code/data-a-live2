@@ -1,0 +1,11 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -2301,4 +2301,7 @@
+ 		uint64_t file = ext[3 * i], part = ext[3 * i + 1], count = ext[3 * i + 2];
+ 		if (file != pos || count == 0 || part >= fx_part_blocks || count > fx_part_blocks - part) {
++			printf("PANDORA FW: extent %u file %llu part %llu count %llu partition %llu blocks\n", i,
++			    (unsigned long long)file, (unsigned long long)part, (unsigned long long)count,
++			    (unsigned long long)fx_part_blocks);
+ 			printf("PANDORA FW: bad extent %u\n", i);
+ 			pf_next = 0;
