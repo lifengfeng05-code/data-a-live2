@@ -1,0 +1,103 @@
+diff --git a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformExpert.cpp
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -128,3 +128,93 @@
+ 
++/* PATCH 0391: a permissive IOHIDSystem.
++ *
++ * IOHIDEventSystemClientCreate() in userland opens the IOHIDSystem service and then talks to its
++ * user client; our kernel has no IOHIDSystem class, so backboardd, runningboardd and SpringBoard
++ * park in that call forever. This service accepts every method and zeroes the scalar outputs, the
++ * same trick the AMFI stub uses: the caller only needs the connection to succeed.
++ */
++class SweetHIDSystemUserClient;
++
++class SweetHIDSystem : public IOService
++{
++	OSDeclareDefaultStructors(SweetHIDSystem);
++
++public:
++	virtual IOReturn newUserClient(task_t owningTask, void *securityID, UInt32 type,
++	    OSDictionary *properties, IOUserClient **handler) APPLE_KEXT_OVERRIDE;
++};
++
++class SweetHIDSystemUserClient : public IOUserClient
++{
++	OSDeclareDefaultStructors(SweetHIDSystemUserClient);
++
++public:
++	virtual IOReturn externalMethod(uint32_t selector, IOExternalMethodArguments *args,
++	    IOExternalMethodDispatch *dispatch, OSObject *target, void *reference) APPLE_KEXT_OVERRIDE;
++};
++
++OSDefineMetaClassAndStructors(SweetHIDSystemUserClient, IOUserClient);
++OSDefineMetaClassAndStructors(SweetHIDSystem, IOService);
++
++IOReturn
++SweetHIDSystemUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *args,
++    IOExternalMethodDispatch *dispatch, OSObject *target, void *reference)
++{
++	(void)dispatch;
++	(void)target;
++	(void)reference;
++
++	printf("PANDORA HIDSYS: sel %u\n", selector);
++	if (args != NULL) {
++		for (uint32_t i = 0; i < args->scalarOutputCount; i++) {
++			args->scalarOutput[i] = 0;
++		}
++	}
++	return kIOReturnSuccess;
++}
++
++IOReturn
++SweetHIDSystem::newUserClient(task_t owningTask, void *securityID, UInt32 type,
++    OSDictionary *properties, IOUserClient **handler)
++{
++	(void)type;
++	(void)properties;
++
++	SweetHIDSystemUserClient *client = new SweetHIDSystemUserClient;
++
++	if (client == NULL) {
++		return kIOReturnNoMemory;
++	}
++	if (!client->initWithTask(owningTask, securityID, type, properties) ||
++	    !client->attach(this) || !client->start(this)) {
++		client->detach(this);
++		client->release();
++		return kIOReturnError;
++	}
++	*handler = client;
++	return kIOReturnSuccess;
++}
++
++extern "C" void
++sweet_hidsystem_publish(IOService *parent)
++{
++	static bool published = false;
++
++	if (published || parent == NULL) {
++		return;
++	}
++	SweetHIDSystem *svc = new SweetHIDSystem;
++
++	if (svc == NULL) {
++		return;
++	}
++	if (svc->init() && svc->attach(parent)) {
++		svc->registerService();
++		published = true;
++		printf("SWEET HIDSYS: IOHIDSystem published\n");
++	} else {
++		printf("SWEET HIDSYS: attach failed\n");
++	}
++}
+ extern "C" void sweet_amfi_publish_service(IOService *parent);
+ /*
+@@ -465,3 +555,5 @@
+ 	 * platform expert exists (launchd_cache_loader / amfid open its user client). */
+ 	sweet_amfi_publish_service(this);
++	/* PATCH 0391: give userland an IOHIDSystem to connect to. */
++	sweet_hidsystem_publish(this);
+ 	/* PANDORA: containers and first-boot preferences once Data is up. */
