@@ -1,0 +1,42 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -2284,2 +2284,4 @@
+ static unsigned pf_next;
++/* PATCH 0402: absolute LBA of the firmware pack (boot-arg pandora_fw_lba); 0 = extents. */
++static uint64_t pf_abs_lba;
+ static uint64_t pf_blocks;
+@@ -2291,4 +2291,21 @@
+ 	uint64_t const *ext = NULL, *blocks = NULL;
+ 	unsigned int size = 0, bsize = 0;
++	/* PATCH 0402: point straight at the pack when the command line says where it is. */
++	{
++		uint64_t fw_lba = 0, fw_blocks = 0;
++		if (PE_parse_boot_argn("pandora_fw_lba", &fw_lba, sizeof(fw_lba)) &&
++		    PE_parse_boot_argn("pandora_fw_blocks", &fw_blocks, sizeof(fw_blocks)) &&
++		    fw_lba && fw_blocks && fw_blocks <= (1u << 20)) {
++			pf_abs_lba = fw_lba;
++			pf_ext[0].file = 0;
++			pf_ext[0].part = 0;
++			pf_ext[0].count = fw_blocks;
++			pf_next = 1;
++			pf_blocks = fw_blocks;
++			printf("PANDORA FW: pack at absolute LBA %llu, %llu blocks\n",
++			    (unsigned long long)fw_lba, (unsigned long long)fw_blocks);
++			return;
++		}
++	}
+ 	if (SecureDTLookupEntry(NULL, "/chosen", &chosen) != kSuccess ||
+ 	    SecureDTGetProperty(chosen, "pandora-fw-extents", (void const **)&ext, &size) != kSuccess ||
+@@ -2331,3 +2331,11 @@
+ {
++	if (pf_abs_lba) { /* PATCH 0402 */
++		if (blk >= pf_blocks) {
++			return false;
++		}
++		*lba = pf_abs_lba + blk;
++		*run = pf_blocks - blk;
++		return true;
++	}
+ 	for (unsigned i = 0; i < pf_next; i++) {
+ 		if (blk >= pf_ext[i].file && blk - pf_ext[i].file < pf_ext[i].count) {
