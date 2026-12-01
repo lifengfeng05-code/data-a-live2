@@ -1,0 +1,18 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -156,2 +156,3 @@
+ static bool fx_root;                    /* extent table loaded and validated */
++static uint64_t pf_part_blocks; /* PATCH 0396: the userdata size */
+ static uint64_t fx_part_first, fx_part_blocks;
+@@ -1513,2 +1513,3 @@
+ 		fx_part_first = su.first_block;
++		pf_part_blocks = su.nblocks; /* PATCH 0396 */
+ 		fx_part_blocks = su.nblocks;
+@@ -2300,4 +2300,5 @@
+ 	for (unsigned i = 0; i < n && pos < want; i++) {
+ 		uint64_t file = ext[3 * i], part = ext[3 * i + 1], count = ext[3 * i + 2];
+-		if (file != pos || count == 0 || part >= fx_part_blocks || count > fx_part_blocks - part) {
++		if (file != pos || count == 0 || part >= pf_part_blocks ||
++		    count > pf_part_blocks - part) {
+ 			printf("PANDORA FW: bad extent %u\n", i);
