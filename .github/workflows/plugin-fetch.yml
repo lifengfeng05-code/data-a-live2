@@ -1,0 +1,23 @@
+name: plugin-fetch
+on:
+  workflow_dispatch:
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: download the plugin from the rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          gh release download turnip-ci --repo "${{ github.repository }}" \
+            --pattern 'NativeAdrenoMetal*' --pattern 'libvulkan_freedreno.dylib' -D out --clobber
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metal-plugin
+          path: out
+          if-no-files-found: error
