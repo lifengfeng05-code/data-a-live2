@@ -1,0 +1,71 @@
+diff --git a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformExpert.cpp
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -133,31 +133,31 @@
+  * park in that call forever. This service accepts every method and zeroes the scalar outputs, the
+  * same trick the AMFI stub uses: the caller only needs the connection to succeed.
+  */
+-class SweetHIDSystemUserClient;
+-
+-class SweetHIDSystem : public IOService
+-{
+-	OSDeclareDefaultStructors(SweetHIDSystem);
++class PandoraHIDSystemUserClient;
++
++class IOHIDSystem : public IOService
++{
++	OSDeclareDefaultStructors(IOHIDSystem);
+ 
+ public:
+ 	virtual IOReturn newUserClient(task_t owningTask, void *securityID, UInt32 type,
+ 	    OSDictionary *properties, IOUserClient **handler) APPLE_KEXT_OVERRIDE;
+ };
+ 
+-class SweetHIDSystemUserClient : public IOUserClient
+-{
+-	OSDeclareDefaultStructors(SweetHIDSystemUserClient);
++class PandoraHIDSystemUserClient : public IOUserClient
++{
++	OSDeclareDefaultStructors(PandoraHIDSystemUserClient);
+ 
+ public:
+ 	virtual IOReturn externalMethod(uint32_t selector, IOExternalMethodArguments *args,
+ 	    IOExternalMethodDispatch *dispatch, OSObject *target, void *reference) APPLE_KEXT_OVERRIDE;
+ };
+ 
+-OSDefineMetaClassAndStructors(SweetHIDSystemUserClient, IOUserClient);
+-OSDefineMetaClassAndStructors(SweetHIDSystem, IOService);
++OSDefineMetaClassAndStructors(PandoraHIDSystemUserClient, IOUserClient);
++OSDefineMetaClassAndStructors(IOHIDSystem, IOService);
+ 
+ IOReturn
+-SweetHIDSystemUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *args,
++PandoraHIDSystemUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *args,
+     IOExternalMethodDispatch *dispatch, OSObject *target, void *reference)
+ {
+ 	(void)dispatch;
+@@ -174,13 +174,13 @@
+ }
+ 
+ IOReturn
+-SweetHIDSystem::newUserClient(task_t owningTask, void *securityID, UInt32 type,
++IOHIDSystem::newUserClient(task_t owningTask, void *securityID, UInt32 type,
+     OSDictionary *properties, IOUserClient **handler)
+ {
+ 	(void)type;
+ 	(void)properties;
+ 
+-	SweetHIDSystemUserClient *client = new SweetHIDSystemUserClient;
++	PandoraHIDSystemUserClient *client = new PandoraHIDSystemUserClient;
+ 
+ 	if (client == NULL) {
+ 		return kIOReturnNoMemory;
+@@ -203,7 +203,7 @@
+ 	if (published || parent == NULL) {
+ 		return;
+ 	}
+-	SweetHIDSystem *svc = new SweetHIDSystem;
++	IOHIDSystem *svc = new IOHIDSystem;
+ 
+ 	if (svc == NULL) {
+ 		return;
