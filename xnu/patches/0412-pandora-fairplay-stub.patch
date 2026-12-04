@@ -1,0 +1,15 @@
+diff --git a/bsd/kern/sweet_execswap.h b/bsd/kern/sweet_execswap.h
+--- a/bsd/kern/sweet_execswap.h
++++ b/bsd/kern/sweet_execswap.h
+@@ -43,6 +43,11 @@
+ 	}
+ 	/* PATCH 0390: on iOS 16 the user-space Bluetooth services come from bluetoothuserd, so
+ 	 * stubbing bluetoothd alone left backboardd waiting just the same. */
++	/* PATCH 0412: the fairplayd.H2 stand-in (tools/fairplay/pandora_fairplayd.c). Its services
++	 * answer "no such routine" instead of leaving callers waiting forever. */
++	if (strcmp(base, "fairplayd.H2") == 0) {
++		return "/usr/libexec/pandora_fairplayd";
++	}
+ 	if (strcmp(base, "bluetoothuserd") == 0) {
+ 		return "/usr/libexec/mountstub";
+ 	}
