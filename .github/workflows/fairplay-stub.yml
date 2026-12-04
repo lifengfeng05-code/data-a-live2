@@ -1,0 +1,29 @@
+name: fairplay-stub
+# Build pandora_fairplayd (tools/fairplay/pandora_fairplayd.c) for iOS 16 arm64 and upload it, so the
+# phone can run it in place of fairplayd.H2: without it, clients of that job's services wait forever
+# (locationd's FairPlay signer sends MIG 1203 with no timeout).
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: compile
+        run: |
+          set -euo pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -isysroot "$SDK" \
+            -O2 -Wall -fno-stack-protector \
+            tools/fairplay/pandora_fairplayd.c -o out-root-pandora_fairplayd 2>&1 | tail -20
+          xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -isysroot "$SDK" \
+            -O2 -Wall tools/fairplay/pandora_fairplayd.c -o out-root-pandora_fairplayd
+          file out-root-pandora_fairplayd
+          ls -l out-root-pandora_fairplayd
+          codesign -s - -f out-root-pandora_fairplayd || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pandora-fairplayd
+          path: out-root-pandora_fairplayd
+          if-no-files-found: error
