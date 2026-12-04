@@ -1,0 +1,21 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -346,7 +346,7 @@
+ pl_inside(uint64_t lba, uint64_t count)
+ {
+ 	for (unsigned i = 0; i < pl_next; i++) {
+-		uint64_t first = fx_part_first + pl_ext[i].part;
++		uint64_t first = (pl_abs_base ? pl_abs_base : fx_part_first) + pl_ext[i].part;  /* PATCH 0410 */
+ 		if (lba >= first && lba - first < pl_ext[i].count &&
+ 		    count <= pl_ext[i].count - (lba - first)) {
+ 			return true;
+@@ -386,7 +386,7 @@
+ 			return;
+ 		}
+ 		count = MIN(count, want - pos);
+-		for (unsigned j = 0; j < fx_next; j++) {
++		for (unsigned j = 0; pl_abs_base == 0 && j < fx_next; j++) {  /* PATCH 0410 */
+ 			if (part < fx_ext[j].part + fx_ext[j].count && fx_ext[j].part < part + count) {
+ 				printf("PANDORA LOG: extent %u overlaps the root file\n", i);
+ 				pl_next = 0;
