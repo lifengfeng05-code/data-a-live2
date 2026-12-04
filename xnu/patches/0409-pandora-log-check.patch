@@ -1,0 +1,16 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -363,8 +363,10 @@
+ 	}
+ 	for (unsigned i = 0; i < n && pos < want; i++) {
+ 		uint64_t file = ext[3 * i], part = ext[3 * i + 1], count = ext[3 * i + 2];
+-		if (file != pos || count == 0 || part >= fx_part_blocks || count > fx_part_blocks - part) {
+-			printf("PANDORA LOG: bad extent %u\n", i);
++		if (file != pos || count == 0 || part >= pl_limit() || count > pl_limit() - part) {
++			printf("PANDORA LOG: bad extent %u: file %llu part %llu count %llu blocks %llu base %llu\n", i,
++			    (unsigned long long)file, (unsigned long long)part, (unsigned long long)count,
++			    (unsigned long long)fx_part_blocks, (unsigned long long)pl_abs_base);
+ 			pl_next = 0;
+ 			return;
+ 		}
