@@ -1,0 +1,45 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -161,6 +161,21 @@
+ static struct { uint64_t file, part, count; } pl_ext[PL_MAX_EXTENTS];
+ static unsigned pl_next;
+ static uint64_t pl_blocks;
++/* PATCH 0408: the console log's partition start comes from pandora_log_base, so a log file pinned
++ * in userdata works (fx_part_blocks holds the root file's block count by the time it is checked). */
++static uint64_t pl_abs_base;
++static uint64_t
++pl_limit(void)
++{
++	if (pl_abs_base == 0) {
++		uint64_t base = 0;
++		if (PE_parse_boot_argn("pandora_log_base", &base, sizeof(base)) && base) {
++			pl_abs_base = base;
++			printf("PANDORA LOG: log base LBA %llu\n", (unsigned long long)base);
++		}
++	}
++	return pl_abs_base ? ~(uint64_t)0 : fx_part_blocks;
++}
+ static bool pl_inside(uint64_t lba, uint64_t count);
+ static bool pl_map(uint64_t blk, uint64_t *lba, uint64_t *run);
+ #endif
+@@ -258,8 +273,8 @@
+ 	uint64_t want = *blocks, pos = 0;
+ 	for (unsigned i = 0; i < n && pos < want; i++) {
+ 		uint64_t file = ext[3 * i], part = ext[3 * i + 1], count = ext[3 * i + 2];
+-		if (file != pos || count == 0 || part >= fx_part_blocks ||
+-		    count > fx_part_blocks - part) {
++		if (file != pos || count == 0 || part >= pl_limit() ||
++		    count > pl_limit() - part) {
+ 			printf("FUXI UFS: bad extent %u\n", i);
+ 			return EINVAL;
+ 		}
+@@ -319,7 +334,7 @@
+ 	for (unsigned i = 0; i < pl_next; i++) {
+ 		if (blk >= pl_ext[i].file && blk - pl_ext[i].file < pl_ext[i].count) {
+ 			uint64_t off = blk - pl_ext[i].file;
+-			*lba = fx_part_first + pl_ext[i].part + off;
++			*lba = (pl_abs_base ? pl_abs_base : fx_part_first) + pl_ext[i].part + off;
+ 			*run = pl_ext[i].count - off;
+ 			return true;
+ 		}
