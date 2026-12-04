@@ -1,0 +1,32 @@
+diff --git a/iokit/Kernel/IOService.cpp b/iokit/Kernel/IOService.cpp
+--- a/iokit/Kernel/IOService.cpp
++++ b/iokit/Kernel/IOService.cpp
+@@ -82,6 +82,9 @@
+ #include "IOServicePrivate.h"
+ #include "IOKitKernelInternal.h"
+ 
++extern "C" int proc_selfpid(void);            /* PATCH 0413 */
++extern "C" int proc_name(int pid, void *buf, int len);
++
+ // take lockForArbitration before LOCKNOTIFY
+ 
+ /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+@@ -3470,6 +3473,18 @@
+     void *          arg )
+ {
+ 	bool                        ok;
++	{
++		/* PATCH 0413: who opens what, first calls only. */
++		static unsigned long traceCount;
++		if (traceCount < 400) {
++			char pn[32];
++			pn[0] = 0;
++			proc_name(proc_selfpid(), pn, sizeof(pn));
++			traceCount++;
++			printf("PANDORA IOKOPEN: %s opens %s options %#x\n", pn,
++			    getMetaClass()->getClassName(), (unsigned)options);
++		}
++	}
+ 	kern_return_t               ret = kIOReturnSuccess;
+ 	ServiceOpenMessageContext   context;
+ 
