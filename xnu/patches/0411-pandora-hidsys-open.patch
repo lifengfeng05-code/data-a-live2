@@ -1,0 +1,19 @@
+diff --git a/iokit/Kernel/IOPlatformExpert.cpp b/iokit/Kernel/IOPlatformExpert.cpp
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -177,6 +177,7 @@
+ IOHIDSystem::newUserClient(task_t owningTask, void *securityID, UInt32 type,
+     OSDictionary *properties, IOUserClient **handler)
+ {
++	printf("PANDORA HIDSYS: newUserClient type %u\n", type);
+ 	(void)type;
+ 	(void)properties;
+ 
+@@ -191,6 +192,7 @@
+ 		client->release();
+ 		return kIOReturnError;
+ 	}
++	printf("PANDORA HIDSYS: client attached and started\n");
+ 	*handler = client;
+ 	return kIOReturnSuccess;
+ }
