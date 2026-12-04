@@ -1,0 +1,43 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -258,8 +258,8 @@
+ 	uint64_t want = *blocks, pos = 0;
+ 	for (unsigned i = 0; i < n && pos < want; i++) {
+ 		uint64_t file = ext[3 * i], part = ext[3 * i + 1], count = ext[3 * i + 2];
+-		if (file != pos || count == 0 || part >= fx_part_blocks ||
+-		    count > fx_part_blocks - part) {
++		if (file != pos || count == 0 || part >= pl_limit() ||
++		    count > pl_limit() - part) {
+ 			printf("FUXI UFS: bad extent %u\n", i);
+ 			return EINVAL;
+ 		}
+@@ -319,7 +319,7 @@
+ 	for (unsigned i = 0; i < pl_next; i++) {
+ 		if (blk >= pl_ext[i].file && blk - pl_ext[i].file < pl_ext[i].count) {
+ 			uint64_t off = blk - pl_ext[i].file;
+-			*lba = fx_part_first + pl_ext[i].part + off;
++			*lba = (pl_abs_base ? pl_abs_base : fx_part_first) + pl_ext[i].part + off;
+ 			*run = pl_ext[i].count - off;
+ 			return true;
+ 		}
+@@ -2284,6 +2284,19 @@
+ static unsigned pf_next;
+ static uint64_t pf_blocks;
+ /* PATCH 0404: absolute LBA of the pack's partition, from pandora_fw_base. */
++static uint64_t pl_abs_base; /* PATCH 0407: the log file's partition start, from pandora_log_base */
++static uint64_t
++pl_limit(void)
++{
++	if (pl_abs_base == 0) {
++		uint64_t base = 0;
++		if (PE_parse_boot_argn("pandora_log_base", &base, sizeof(base)) && base) {
++			pl_abs_base = base;
++			printf("PANDORA LOG: log base LBA %llu\n", (unsigned long long)base);
++		}
++	}
++	return pl_abs_base ? ~(uint64_t)0 : fx_part_blocks;
++}
+ static uint64_t pf_abs_base;
+ static uint64_t
+ pf_limit(void)
