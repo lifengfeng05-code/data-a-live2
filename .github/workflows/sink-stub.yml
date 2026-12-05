@@ -14,7 +14,8 @@ jobs:
           set -euo pipefail
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -isysroot "$SDK" \
-            -O2 -Wall tools/sink/pandora_sink.c -o pandora_sink
+            -O2 -Wall tools/sink/pandora_sink.c -o pandora_sink \
+            -framework CoreFoundation -framework IOKit
           file pandora_sink
           ls -l pandora_sink
           codesign -s - -f pandora_sink || true
