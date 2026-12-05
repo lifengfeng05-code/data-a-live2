@@ -1,0 +1,27 @@
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -1026,6 +1026,23 @@
+ 	fClients = OSArray::withCapacity(4);
+ 	fSurface = sweet_surface_create_physical(fPhys, fWidth, fHeight, fRowBytes, SWEET_FB_FORMAT_BGRA);
+ 	fPixels = fSurface != NULL ? fSurface->kernelAddress() : 0;
++
++	/* PATCH 0414: sweetfb_paint=1 paints colour bars, so the panel path is visible. */
++	{
++		int paint = 0;
++		PE_parse_boot_argn("sweetfb_paint", &paint, sizeof(paint));
++		if (paint && fPixels) {
++			const uint32_t bars[8] = { 0xffffffff, 0xffffff00, 0xff00ffff, 0xff00ff00,
++			    0xffff00ff, 0xffff0000, 0xff0000ff, 0xff000000 };
++			uint32_t *pix = (uint32_t *)fPixels;
++			for (uint32_t y = 0; y < fHeight; y++) {
++				for (uint32_t x = 0; x < fWidth; x++) {
++					pix[(y * (fRowBytes / 4)) + x] = bars[(x * 8) / fWidth];
++				}
++			}
++			printf("PANDORA FB: painted colour bars %ux%u\n", fWidth, fHeight);
++		}
++	}
+ #if defined(PANDORA)
+ 	pandora_shot_lock = IOLockAlloc();
+ 	pandora_shot_panel = fPixels;
