@@ -1,0 +1,25 @@
+name: sink-stub
+# Build pandora_sink (tools/sink/pandora_sink.c) for iOS 16 arm64: the stand-in that answers for the
+# services CommCenter would publish, so nothing waits on them (README/HANDOFF use it as --exec).
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: compile
+        run: |
+          set -euo pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -isysroot "$SDK" \
+            -O2 -Wall tools/sink/pandora_sink.c -o pandora_sink
+          file pandora_sink
+          ls -l pandora_sink
+          codesign -s - -f pandora_sink || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pandora-sink
+          path: pandora_sink
+          if-no-files-found: error
