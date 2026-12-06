@@ -1,0 +1,26 @@
+name: hidserver-stub
+# Build pandora_hidserver (tools/hidserver/pandora_hidserver.c) for iOS 16 arm64: it publishes
+# IOHIDEventServer and answers with a MIG error, so the wait inside backboardd's
+# BackBoardHIDEventFoundation returns instead of blocking for good.
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: compile
+        run: |
+          set -euo pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -isysroot "$SDK" \
+            -O2 -Wall tools/hidserver/pandora_hidserver.c -o pandora_hidserver
+          file pandora_hidserver
+          ls -l pandora_hidserver
+          codesign -s - -f pandora_hidserver || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pandora-hidserver
+          path: pandora_hidserver
+          if-no-files-found: error
