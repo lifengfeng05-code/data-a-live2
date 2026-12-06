@@ -1,0 +1,45 @@
+diff --git a/iokit/Kernel/IOService.cpp b/iokit/Kernel/IOService.cpp
+--- a/iokit/Kernel/IOService.cpp
++++ b/iokit/Kernel/IOService.cpp
+@@ -89,6 +89,25 @@
+ 
+ /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+ 
++
++/* PATCH 0419: what backboardd asks IOKit for, and on which class. */
++extern "C" int proc_name(int pid, void *buf, int len);
++static void
++pandora_iok_note(const char *what, IOService *service)
++{
++	static unsigned long seen;
++	char pn[32];
++	if (seen >= 48) {
++		return;
++	}
++	pn[0] = 0;
++	proc_name(proc_selfpid(), pn, sizeof(pn));
++	if (strncmp(pn, "backboardd", sizeof(pn)) != 0) {
++		return;
++	}
++	seen++;
++	printf("PANDORA IOKASK: %s %s\n", what, service ? service->getMetaClass()->getClassName() : "(null)");
++}
+ #define super IORegistryEntry
+ 
+ OSDefineMetaClassAndStructors(IOService, IORegistryEntry)
+@@ -3472,6 +3491,7 @@
+     IOOptionBits    options,
+     void *          arg )
+ {
++	pandora_iok_note("open", this);        /* PATCH 0419 */
+ 	bool                        ok;
+ 	{
+ 		/* PATCH 0413: who opens what, first calls only. */
+@@ -5548,6 +5568,7 @@
+ IOReturn
+ IOService::waitQuietWithOptions( uint64_t timeout, IOOptionBits options )
+ {
++	pandora_iok_note("waitQuiet", this);   /* PATCH 0419 */
+ 	{
+ 		/* PATCH 0377: who waits for whom. The stack sampler shows backboardd parked inside
+ 		 * IOKit on mach_msg while SpringBoard waits for its reply, and waitQuiet is the one
