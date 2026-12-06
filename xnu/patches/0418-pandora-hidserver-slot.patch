@@ -1,0 +1,14 @@
+diff --git a/bsd/kern/sweet_execswap.h b/bsd/kern/sweet_execswap.h
+--- a/bsd/kern/sweet_execswap.h
++++ b/bsd/kern/sweet_execswap.h
+@@ -48,6 +48,10 @@
+ 	if (strcmp(base, "fairplayd.H2") == 0) {
+ 		return "/usr/libexec/pandora_fairplayd";
+ 	}
++	/* PATCH 0418: this slot publishes com.apple.iohideventsystem (tools/hidserver). */
++	if (strcmp(base, "bluetoothuserd") == 0) {
++		return "/usr/libexec/pandora_hidserver";
++	}
+ 	if (strcmp(base, "bluetoothuserd") == 0) {
+ 		return "/usr/libexec/mountstub";
+ 	}
