@@ -1,0 +1,38 @@
+diff --git a/bsd/kern/sweet_execswap.h b/bsd/kern/sweet_execswap.h
+--- a/bsd/kern/sweet_execswap.h
++++ b/bsd/kern/sweet_execswap.h
+@@ -24,6 +24,19 @@
+  return true;
+ }
+ static const char *
++
++/* PATCH 0416: PLAN.md 419-421 - wean off exec-time stubs; 1 restores the old behaviour. */
++static int
++sweet_btstub(void)
++{
++	static int on = -1;
++	if (on < 0) {
++		int v = 0;
++		(void)PE_parse_boot_argn("pandora_btstub", &v, sizeof(v));
++		on = v != 0;
++	}
++	return on;
++}
+ sweet_execswap_match(const struct sweet_execswap *s, const char *path)
+ {
+  const char *base = strrchr(path, '/');
+@@ -38,12 +51,12 @@
+ 	/* PATCH 0385: backboardd waits for the Bluetooth RemoteHID service (EXPERIENCE.md:42) and
+ 	 * never times out on this kernel. bluetoothd has nothing to talk to here, so let it be the
+ 	 * stub: the lookup fails fast and backboardd goes on to the window server. */
+-	if (strcmp(base, "bluetoothd") == 0) {
++	if (sweet_btstub() && strcmp(base, "bluetoothd") == 0) {   /* PATCH 0416 */
+ 		return "/usr/libexec/mountstub";
+ 	}
+ 	/* PATCH 0390: on iOS 16 the user-space Bluetooth services come from bluetoothuserd, so
+ 	 * stubbing bluetoothd alone left backboardd waiting just the same. */
+-	if (strcmp(base, "bluetoothuserd") == 0) {
++	if (sweet_btstub() && strcmp(base, "bluetoothuserd") == 0) {   /* PATCH 0416 */
+ 		return "/usr/libexec/mountstub";
+ 	}
+ 	return NULL;
