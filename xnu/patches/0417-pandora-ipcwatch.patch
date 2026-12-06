@@ -1,0 +1,37 @@
+diff --git a/osfmk/ipc/ipc_mqueue.c b/osfmk/ipc/ipc_mqueue.c
+--- a/osfmk/ipc/ipc_mqueue.c
++++ b/osfmk/ipc/ipc_mqueue.c
+@@ -101,6 +101,8 @@
+ #endif
+ 
+ #include <sys/event.h>
++extern int proc_name(int pid, void *buf, int len);   /* PATCH 0417 */
++extern int proc_selfpid(void);
+ 
+ extern char     *proc_name_address(void *p);
+ 
+@@ -874,6 +876,7 @@
+ 	int                     interruptible,
+ 	bool                    has_continuation)
+ {
++	uint64_t pandora_t0 = mach_absolute_time();   /* PATCH 0417 */
+ 	wait_result_t           wresult;
+ 	thread_t                self = current_thread();
+ 
+@@ -892,6 +895,16 @@
+ 			/* NOTREACHED */
+ 		}
+ 		wresult = thread_block(THREAD_CONTINUE_NULL);
++	}
++	{   /* PATCH 0417: a receive that took long, with the process and its wait queue. */
++		uint64_t ms = (mach_absolute_time() - pandora_t0) * 1000 / 24000000;
++		if (ms >= 5000) {
++			char pn[32];
++			pn[0] = 0;
++			proc_name(proc_selfpid(), pn, sizeof(pn));
++			printf("PANDORA IPCWATCH: %s waited %llu ms on waitq %p (timeout %u)\n", pn,
++			    (unsigned long long)ms, (void *)waitq, (unsigned)rcv_timeout);
++		}
+ 	}
+ 	ipc_mqueue_receive_results(wresult);
+ }
