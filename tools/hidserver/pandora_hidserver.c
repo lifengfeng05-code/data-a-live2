@@ -23,9 +23,8 @@ extern kern_return_t bootstrap_check_in(mach_port_t bp, const char *service_name
 extern kern_return_t bootstrap_register(mach_port_t bp, const char *service_name, mach_port_t sp);
 
 static const char *const services[] = {
-	"IOHIDEventServer",
-	"com.apple.iohid.eventsystem",
-	"com.apple.iohid.eventservice",
+	"com.apple.iohideventsystem",   /* the name backboardd's own job declares */
+	"IOHIDEventServer",             /* the constant IOKit looks up (IOKit+0x4e664) */
 };
 
 static int console = -1;
