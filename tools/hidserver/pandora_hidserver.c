@@ -20,6 +20,7 @@
 #include <unistd.h>
 
 extern kern_return_t bootstrap_check_in(mach_port_t bp, const char *service_name, mach_port_t *sp);
+extern kern_return_t bootstrap_register(mach_port_t bp, const char *service_name, mach_port_t sp);
 
 static const char *const services[] = {
 	"IOHIDEventServer",
@@ -55,6 +56,16 @@ int main(void)
 	for (unsigned i = 0; i < sizeof(services) / sizeof(services[0]); i++) {
 		mach_port_t port = MACH_PORT_NULL;
 		kr = bootstrap_check_in(bootstrap_port, services[i], &port);
+		if (kr != KERN_SUCCESS) {
+			/* the job may not declare the name: try to claim it outright */
+			mach_port_t mine = MACH_PORT_NULL;
+			if (mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &mine) == KERN_SUCCESS) {
+				kr = bootstrap_register(bootstrap_port, services[i], mine);
+				if (kr == KERN_SUCCESS) {
+					port = mine;
+				}
+			}
+		}
 		if (kr == KERN_SUCCESS) {
 			kr = mach_port_move_member(mach_task_self(), port, set);
 			held += kr == KERN_SUCCESS;
