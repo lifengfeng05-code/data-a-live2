@@ -1,0 +1,13 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -1545,7 +1545,8 @@
+ 			    fx_next, su.nblocks);
+ 		}
+ 	}
+-	if (!fx_root) rw=0;
++	/* PATCH 0421: a partition root needs no pinned image; the bounds check below still applies. */
++	if (!fx_root && strcmp(want, "userdata") != 0 && strcmp(want, "unixnu") != 0) rw=0;
+ #endif
+ 	lck_mtx_unlock(&sweet_ufs_lock);
+ 	if (error) {
