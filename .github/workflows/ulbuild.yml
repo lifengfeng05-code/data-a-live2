@@ -1,5 +1,6 @@
 name: ulbuild
-# Build mandiant/macos-UnifiedLogs' unifiedlog_iterator (its own crate under examples/) on Linux.
+# Build mandiant/macos-UnifiedLogs' unifiedlog_iterator (examples/unifiedlog_iterator crate).
+# The workspace puts the binary in examples/target/release, not inside the crate directory.
 on:
   workflow_dispatch:
 jobs:
@@ -15,10 +16,10 @@ jobs:
       - name: build the iterator
         run: |
           cd ul/examples/unifiedlog_iterator
-          cargo build --release 2>&1 | tail -8
-          find .. -name 'unifiedlog_iterator' -type f -perm -u+x | head -5
+          cargo build --release 2>&1 | tail -4
+          ls -l ../target/release/unifiedlog_iterator
       - uses: actions/upload-artifact@v4
         with:
           name: unifiedlog_iterator
-          path: ul/examples/unifiedlog_iterator/target/release/unifiedlog_iterator
+          path: ul/examples/target/release/unifiedlog_iterator
           if-no-files-found: error
