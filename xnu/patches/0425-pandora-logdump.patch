@@ -1,0 +1,81 @@
+diff --git a/bsd/dev/pandora_files.c b/bsd/dev/pandora_files.c
+--- a/bsd/dev/pandora_files.c
++++ b/bsd/dev/pandora_files.c
+@@ -116,6 +116,65 @@
+ }
+ 
+ static void
++/*
++ * PATCH 0425: print the tail of a system log file the way the installer reads files.
++ */
++static const char *const pf_log_paths[] = {
++	"/private/var/log/system.log",
++	"/private/var/log/com.apple.xpc.launchd/com.apple.xpc.launchd.log",
++	"/private/var/log/powermanagement/powermanagementd.log",
++	"/private/var/mobile/Library/Logs/system.log",
++};
++static void
++pf_dump_logs(void)
++{
++	static char buf[16385];
++	vfs_context_t ctx = vfs_context_kernel();
++	for (unsigned i = 0; i < sizeof(pf_log_paths) / sizeof(pf_log_paths[0]); i++) {
++		const char *path = pf_log_paths[i];
++		vnode_t vp = NULLVP;
++		int error = vnode_open(path, FREAD, 0, 0, &vp, ctx);
++		if (error) {
++			printf("PANDORALOG %s: open %d\n", path, error);
++			continue;
++		}
++		struct vnode_attr va;
++		VATTR_INIT(&va);
++		VATTR_WANTED(&va, va_data_size);
++		off_t size = 0;
++		if (!vnode_getattr(vp, &va, ctx)) {
++			size = va.va_data_size;
++		}
++		int n = size > 16384 ? 16384 : (int)size;
++		int resid = 0;
++		if (n <= 0) {
++			printf("PANDORALOG %s: empty (%lld)\n", path, (long long)size);
++			vnode_close(vp, FREAD, ctx);
++			continue;
++		}
++		error = vn_rdwr(UIO_READ, vp, (caddr_t)buf, n, (off_t)(size - n), UIO_SYSSPACE, 0,
++		    vfs_context_ucred(ctx), &resid, vfs_context_proc(ctx));
++		if (error) {
++			printf("PANDORALOG %s: read %d\n", path, error);
++			vnode_close(vp, FREAD, ctx);
++			continue;
++		}
++		buf[n] = 0;
++		printf("PANDORALOG %s: %d of %lld bytes\n", path, n, (long long)size);
++		unsigned shown = 0;
++		for (char *line = buf; line && *line && shown < 80; shown++) {
++			char *nl = strchr(line, '\n');
++			if (nl) {
++				*nl = 0;
++			}
++			printf("PANDORALOG| %s\n", line);
++			line = nl ? nl + 1 : NULL;
++		}
++		vnode_close(vp, FREAD, ctx);
++	}
++}
++
++
+ pf_thread(void *arg, wait_result_t result)
+ {
+ 	(void)arg;
+@@ -240,6 +299,11 @@
+ 		}
+ 	}
+ 	printf("PANDORA FILES: %u written, %u already the same, %u failed\n", written, same, failed);
++	/* PATCH 0425: give userspace time, then print its logs. */
++	pf_sleep(45000);
++	if (rootvnode != NULLVP) {
++		pf_dump_logs();
++	}
+ out:
+ 	if (a) {
+ 		kfree_data(a, PF_CHUNK);
