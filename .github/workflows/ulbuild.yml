@@ -1,0 +1,27 @@
+name: ulbuild
+# Build mandiant/macos-UnifiedLogs' unifiedlog_iterator on Linux so the fetched iOS trace stores
+# can be parsed here (WSL has no Rust toolchain).
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: mandiant/macos-UnifiedLogs
+          path: ul
+      - uses: dtolnay/rust-toolchain@stable
+      - name: build the iterator
+        run: |
+          cd ul
+          cargo build --release --example unifiedlog_iterator 2>&1 | tail -5
+          ls -l target/release/examples/unifiedlog_iterator || ls -l target/release/unifiedlog_iterator
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unifiedlog_iterator
+          path: |
+            ul/target/release/examples/unifiedlog_iterator
+            ul/target/release/unifiedlog_iterator
+          if-no-files-found: error
