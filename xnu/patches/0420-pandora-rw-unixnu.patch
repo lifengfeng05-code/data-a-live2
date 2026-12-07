@@ -1,0 +1,12 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -1468,7 +1468,7 @@
+ 	PE_parse_boot_argn("ufsrw", &rw, sizeof(rw));
+ #if defined(FUXI)
+     /* Writes need the extent-mapped root on userdata (checked after the GPT read). */
+-    if (strcmp(want, "userdata") != 0) rw=0;
++	if (strcmp(want, "userdata") != 0 && strcmp(want, "unixnu") != 0) rw = 0;   /* PATCH 0420 */
+ #endif
+ 	uint32_t cache = 0, wait = 0;
+ 	PE_parse_boot_argn("ufscache", &cache, sizeof(cache));
