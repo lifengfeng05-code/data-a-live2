@@ -1,0 +1,20 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -194,6 +194,16 @@
+ 			lo = mid + 1;
+ 		} else {
+ 			uint64_t off = lblk - fx_ext[mid].file;
++			{   /* PATCH 0424: what the first mappings actually compute. */
++				static unsigned long shown;
++				if (shown < 4) {
++					shown++;
++					printf("PANDORA FXMAP: lblk %llu part %llu first %llu -> lba %llu\n",
++					    (unsigned long long)lblk, (unsigned long long)fx_ext[mid].part,
++					    (unsigned long long)fx_part_first,
++					    (unsigned long long)(fx_part_first + fx_ext[mid].part + off));
++				}
++			}
+ 			*lba = fx_part_first + fx_ext[mid].part + off;
+ 			*run = fx_ext[mid].count - off;
+ 			return true;
