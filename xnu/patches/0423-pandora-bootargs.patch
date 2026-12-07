@@ -1,0 +1,15 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -1463,6 +1463,11 @@
+ 		printf("SWEET UFS: no /sweet-ufs node in the device tree\n");
+ 		return ENXIO;
+ 	}
++	{   /* PATCH 0423: what the kernel really got on its command line. */
++		const char *ba = PE_boot_args();
++		printf("PANDORA UFS: bootargs len %u: %.160s\n", ba ? (unsigned)strlen(ba) : 0u,
++		    ba ? ba : "(null)");
++	}
+ 	PE_parse_boot_argn("ufsroot", want, sizeof(want));
+ 	uint32_t rw = 0;
+ 	PE_parse_boot_argn("ufsrw", &rw, sizeof(rw));
