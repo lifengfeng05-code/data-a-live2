@@ -1,0 +1,61 @@
+--- a/osfmk/ipc/mach_msg.c
++++ b/osfmk/ipc/mach_msg.c
+@@ -958,6 +958,48 @@
+  *      All of mach_msg_send and mach_msg_receive error codes.
+  */
+ mach_msg_return_t
++#if defined(PANDORA)
++/*
++ * 0453: which service is a synchronous mach call waiting for?
++ *
++ * SpringBoard's main thread hangs in a sync mach call and the peer never answers, but nothing user space
++ * prints names it. XPC carries the mach service name as plain text in the message body, so dumping a small
++ * window of the send buffer at the trap names the daemon. Behind pandora_ipcwatch=1, 96 lines per boot.
++ */
++static int
++pandora_ipcwatch_on(void)
++{
++	static int on = -1;
++	if (on < 0) {
++		on = 0;
++		PE_parse_boot_argn("pandora_ipcwatch", &on, sizeof(on));
++	}
++	return on;
++}
++
++static void
++pandora_ipcwatch_log(mach_vm_address_t msg_addr, mach_msg_size_t send_size, mach_msg_size_t rcv_size)
++{
++	static unsigned logged;
++	char buf[65];
++	if (!pandora_ipcwatch_on() || logged >= 96 || send_size < 16 || rcv_size == 0) {
++		return;
++	}
++	size_t want = send_size < 64 ? send_size : 64;
++	if (copyin(msg_addr, buf, want) != 0) {
++		return;
++	}
++	buf[want] = 0;
++	for (size_t i = 0; i < want; i++) {
++		if (buf[i] < 32 || buf[i] > 126) {
++			buf[i] = '.';
++		}
++	}
++	logged++;
++	printf("PANDORA IPC: send %u recv %u: %s\n", send_size, rcv_size, buf);
++}
++#endif /* PANDORA */
++
+ mach_msg_overwrite_trap(
+ 	struct mach_msg_overwrite_trap_args *args)
+ {
+@@ -978,6 +1020,9 @@
+ 	mach_msg_size_t         desc_count = 0;
+ 	mach_port_name_t        sync_send = MACH_PORT_NULL;
+ 
++#if defined(PANDORA)
++	pandora_ipcwatch_log(msg_addr, send_size, rcv_size);
++#endif
+ 	option32 &= MACH_MSG_OPTION_USER;
+ 	/*
+ 	 * MACH_SEND_FILTER_NONFATAL is aliased to MACH_SEND_ALWAYS kernel
