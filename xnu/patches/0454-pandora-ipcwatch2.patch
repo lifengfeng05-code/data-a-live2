@@ -1,10 +1,11 @@
 --- a/osfmk/ipc/mach_msg.c
 +++ b/osfmk/ipc/mach_msg.c
-@@ -942,6 +942,52 @@
+@@ -942,6 +942,53 @@
  	return mr;
  }
  
 +#if defined(PANDORA)
++#include <pexpert/pexpert.h>      /* PE_parse_boot_argn: mach_msg.c does not include pexpert */
 +/*
 + * 0454: like 0453 but wider. A mach message header is 24 bytes, so a 64-byte window barely reaches the XPC
 + * dictionary; this copies 256 bytes and prints msgh_id so a bootstrap lookup is distinguishable from ordinary
@@ -53,7 +54,7 @@
  /*
   *  Routine:    mach_msg_overwrite_trap [mach trap]
   *  Purpose:
-@@ -978,6 +1024,9 @@
+@@ -978,6 +1025,9 @@
  	mach_msg_size_t         desc_count = 0;
  	mach_port_name_t        sync_send = MACH_PORT_NULL;
  
