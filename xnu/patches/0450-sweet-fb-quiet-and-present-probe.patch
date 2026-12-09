@@ -1,0 +1,61 @@
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -1601,7 +1601,13 @@
+ 			fStatGpuWait++;
+ 			(void)pandora_gpu_wait(seq, 500 * NSEC_PER_MSEC);   /* at most 0.5 s */
+ 		}
++		const uint64_t probeT0 = mach_absolute_time();
+ 		present(rec);
++		{
++			uint64_t probeNs = 0;
++			absolutetime_to_nanoseconds(mach_absolute_time() - probeT0, &probeNs);
++			printf("SWEET FB: present %u done after %llu us\n", id, probeNs / NSEC_PER_USEC);
++		}
+ 		last = mach_absolute_time();
+ 		(void)scanSettle();
+ 		if (swapAbs) {
+@@ -1703,6 +1709,9 @@
+ void
+ AppleCLCD::present(const uint8_t *rec)
+ {
++	/* 0450: entered with swap get32(rec, 0x50); presentLoop prints the same id when present() returns,
++	 * so a missing "done" line names the swap that hangs. */
++	printf("SWEET FB: present %u enter\n", get32(rec, 0x50));
+ 	uint32_t mask = get32(rec, 0x104);
+ 	uint64_t t0 = mach_absolute_time();
+ 	bool gpuFrame = false, cpuFrame = false;
+@@ -2175,8 +2184,32 @@
+     __unused IOExternalMethodDispatch *dispatch, __unused OSObject *target,
+     __unused void *reference)
+ {
+-	/* PATCH 0386: who asks the framebuffer for what. */
+-	printf("PANDORA FBUC: pid %d sel %u\n", proc_selfpid(), selector);
++	/* PATCH 0386: who asks the framebuffer for what.
++	 * 0450: one line per second. backboardd polls SwapWait (sel 6) and this reached ~3300 lines a second;
++	 * at the serial console's 115200 baud those writes alone stalled the machine and buried the rest of the
++	 * log. Suppressed calls are counted. sweetfb_fbuc=0 turns the trace off. */
++	{
++		static int      fbucMode = -1;
++		static uint64_t fbucNext;
++		static unsigned fbucSkipped;
++		if (fbucMode < 0) {
++			fbucMode = 1;
++			PE_parse_boot_argn("sweetfb_fbuc", &fbucMode, sizeof(fbucMode));
++		}
++		if (fbucMode > 0) {
++			const uint64_t now = mach_absolute_time();
++			uint64_t period = 0;
++			nanoseconds_to_absolutetime(NSEC_PER_SEC, &period);
++			if (fbucNext == 0 || now >= fbucNext) {
++				printf("PANDORA FBUC: pid %d sel %u (+%u more in the last second)\n",
++				    proc_selfpid(), selector, fbucSkipped);
++				fbucSkipped = 0;
++				fbucNext = now + period;
++			} else {
++				fbucSkipped++;
++			}
++		}
++	}
+ 	IOReturn ret = kIOReturnSuccess;
+ 	uint64_t out[2] = { 0, 0 };
+ 	uint32_t outCount = 0;
