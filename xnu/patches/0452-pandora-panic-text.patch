@@ -9,20 +9,20 @@
 +		 * why a panic here looks like a silent restart. The panic string and the tail of the panic buffer go
 +		 * through printf() into the console ring that pl_flush() writes (UniXNU's BootLog does the same:
 +		 * snapshot the newest records at panic). */
-+		if (type == 4 || type == 9) {
++			if (type == 4 || type == 9) {
 +			extern const char *debugger_panic_str;
-+			extern char debug_buf[];
++			extern char *debug_buf_base;      /* arm64: the panic region is exported as base/ptr/size, not debug_buf */
 +			extern unsigned int debug_buf_size;
 +			if (debugger_panic_str != NULL) {
 +				printf("PANDORA PANIC: %s\n", debugger_panic_str);
 +			}
-+			if (debug_buf_size != 0) {
++			if (debug_buf_size != 0 && debug_buf_base != NULL) {
 +				unsigned int n = debug_buf_size < 2048 ? debug_buf_size : 2048;
 +				printf("PANDORA PANIC BUF %u of %u bytes:\n", n, debug_buf_size);
 +				for (unsigned int at = 0; at < n; at += 96) {
 +					char line[97];
 +					unsigned int k = (n - at) < 96 ? (n - at) : 96;
-+					memcpy(line, debug_buf + at, k);
++					memcpy(line, debug_buf_base + at, k);
 +					line[k] = 0;
 +					printf("%s\n", line);
 +				}
