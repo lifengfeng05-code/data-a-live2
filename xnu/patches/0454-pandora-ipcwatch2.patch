@@ -1,9 +1,9 @@
 --- a/osfmk/ipc/mach_msg.c
 +++ b/osfmk/ipc/mach_msg.c
-@@ -958,6 +958,52 @@
-  *      All of mach_msg_send and mach_msg_receive error codes.
-  */
- mach_msg_return_t
+@@ -942,6 +942,52 @@
+ 	return mr;
+ }
+ 
 +#if defined(PANDORA)
 +/*
 + * 0454: like 0453 but wider. A mach message header is 24 bytes, so a 64-byte window barely reaches the XPC
@@ -50,9 +50,9 @@
 +}
 +#endif /* PANDORA */
 +
- mach_msg_overwrite_trap(
- 	struct mach_msg_overwrite_trap_args *args)
- {
+ /*
+  *  Routine:    mach_msg_overwrite_trap [mach trap]
+  *  Purpose:
 @@ -978,6 +1024,9 @@
  	mach_msg_size_t         desc_count = 0;
  	mach_port_name_t        sync_send = MACH_PORT_NULL;
