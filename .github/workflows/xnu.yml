@@ -53,8 +53,44 @@ jobs:
           ls dxb/patches
 
       - name: Deps
+        env:
+          # Homebrew's auto-update and API refresh are what hang on the macOS runners: three runs tonight sat
+          # in this step for 18-35 minutes. Never update, never wait forever, and skip anything already there.
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+          HOMEBREW_NO_ENV_HINTS: 1
         run: |
-          brew install jq gum bash cmake ninja
+          # Collect only what is genuinely missing and install it in one brew call.
+          # No "timeout": macOS ships none (that is GNU coreutils), and using it made the whole
+          # install line fail instantly, which left gum missing and the build dead in 9 seconds.
+          # bash needs a version check, not an existence check: /bin/bash is 3.2 and build.sh needs 5.x.
+          need=""
+          for p in jq gum cmake ninja; do
+            if command -v "$p" >/dev/null 2>&1 || brew list --versions "$p" >/dev/null 2>&1; then
+              echo "have $p"
+            else
+              need="$need $p"
+            fi
+          done
+          if ! bash --version | head -1 | grep -q 'version 5'; then
+            echo "bash is $(bash --version | head -1)"
+            need="$need bash"
+          fi
+          if [ -n "$need" ]; then
+            echo "installing:$need"
+            brew install $need || echo "::warning::brew install failed; continuing"
+          fi
+          # build.sh only checks that xcodes exists (Xcode is preinstalled); no bottle on macOS 14
+          printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/xcodes >/dev/null
+          sudo chmod +x /usr/local/bin/xcodes
+          sw_vers
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | head -1)
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+          xcrun --find iig
+
           # build.sh only checks that xcodes exists (Xcode is preinstalled); no bottle on macOS 14
           printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/xcodes >/dev/null
           sudo chmod +x /usr/local/bin/xcodes
