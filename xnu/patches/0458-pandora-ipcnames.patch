@@ -1,0 +1,97 @@
+--- a/osfmk/ipc/ipc_kmsg.c
++++ b/osfmk/ipc/ipc_kmsg.c
+@@ -2850,6 +2850,84 @@
+ 	return MACH_MSG_SUCCESS;
+ }
+ 
++#if defined(PANDORA)
++#include <pexpert/pexpert.h>      /* PE_parse_boot_argn */
++/*
++ * 0458: print only the mach messages that carry a service name.
++ *
++ * A mach service name always contains "com.", so the body is scanned for those four bytes and only hits are
++ * printed (400 per boot, 256 bytes of context). A counter at 1/1000/10000/100000 says how much traffic went
++ * past without a name, which is what tells a silent boot from a filtered one.
++ */
++static int
++pandora_ipcwatch_on(void)
++{
++	static int on = -2;
++	if (on == -2) {
++		on = 0;
++		PE_parse_boot_argn("pandora_ipcwatch", &on, sizeof(on));
++	}
++	return on;
++}
++
++static const uint8_t *
++pandora_ipcwatch_find(const uint8_t *p, size_t n)
++{
++	for (size_t i = 0; i + 4 <= n; i++) {
++		if (p[i] == 'c' && p[i + 1] == 'o' && p[i + 2] == 'm' && p[i + 3] == '.') {
++			return p + i;
++		}
++	}
++	return NULL;
++}
++
++static void
++pandora_ipcwatch_kmsg(mach_msg_header_t *hdr)
++{
++	static unsigned long long calls, named;
++	char buf[257];
++	if (hdr == NULL) {
++		return;
++	}
++	calls++;
++	if (pandora_ipcwatch_on() == 0) {
++		if (calls == 1 || calls == 1000 || calls == 10000 || calls == 100000) {
++			printf("PANDORA IPCHOOK: calls %llu watch 0\n", calls);
++		}
++		return;
++	}
++	if (calls == 1 || calls == 1000 || calls == 10000 || calls == 100000) {
++		printf("PANDORA IPCHOOK: calls %llu watch 1 named %u\n", calls, named);
++	}
++	if (named >= 400 || hdr->msgh_size < 40) {
++		return;
++	}
++	size_t total = hdr->msgh_size;
++	size_t limit = total < 2048 ? total : 2048;
++	const uint8_t *hit = pandora_ipcwatch_find((const uint8_t *)hdr, limit);
++	if (hit == NULL) {
++		return;
++	}
++	size_t want = 256;
++	if ((size_t)(hit - (const uint8_t *)hdr) + want > limit) {
++		want = limit - (size_t)(hit - (const uint8_t *)hdr);
++	}
++	if (want < 8) {
++		return;
++	}
++	memcpy(buf, hit, want);
++	buf[want] = 0;
++	for (size_t i = 0; i < want; i++) {
++		if (buf[i] < 32 || buf[i] > 126) {
++			buf[i] = '.';
++		}
++	}
++	named++;
++	printf("PANDORA IPCSVC: id %u size %u r %u l %u: %s\n",
++	    hdr->msgh_id, (unsigned)total, hdr->msgh_remote_port, hdr->msgh_local_port, buf);
++}
++#endif /* PANDORA */
++
+ /*
+  *	Routine:	ipc_kmsg_send
+  *	Purpose:
+@@ -2899,6 +2977,9 @@
+ #endif /* IMPORTANCE_INHERITANCE */
+ 
+ 	hdr = ikm_header(kmsg);
++#if defined(PANDORA)
++	pandora_ipcwatch_kmsg(hdr);
++#endif
+ 	/* don't allow the creation of a circular loop */
+ 	if (hdr->msgh_bits & MACH_MSGH_BITS_CIRCULAR) {
+ 		ipc_kmsg_destroy(kmsg, IPC_KMSG_DESTROY_ALL);
