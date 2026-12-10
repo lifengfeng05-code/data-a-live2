@@ -60,15 +60,26 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: 1
           HOMEBREW_NO_ENV_HINTS: 1
         run: |
-          # Preinstalled tools need nothing; anything missing gets one bounded attempt and cannot block the job.
-          for p in jq gum bash cmake ninja; do
+          # Collect only what is genuinely missing and install it in one brew call.
+          # No "timeout": macOS ships none (that is GNU coreutils), and using it made the whole
+          # install line fail instantly, which left gum missing and the build dead in 9 seconds.
+          # bash needs a version check, not an existence check: /bin/bash is 3.2 and build.sh needs 5.x.
+          need=""
+          for p in jq gum cmake ninja; do
             if command -v "$p" >/dev/null 2>&1 || brew list --versions "$p" >/dev/null 2>&1; then
               echo "have $p"
             else
-              echo "installing $p (bounded to 300 s)"
-              timeout 300 brew install "$p" || echo "::warning::$p install failed or timed out; continuing"
+              need="$need $p"
             fi
           done
+          if ! bash --version | head -1 | grep -q 'version 5'; then
+            echo "bash is $(bash --version | head -1)"
+            need="$need bash"
+          fi
+          if [ -n "$need" ]; then
+            echo "installing:$need"
+            brew install $need || echo "::warning::brew install failed; continuing"
+          fi
           # build.sh only checks that xcodes exists (Xcode is preinstalled); no bottle on macOS 14
           printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/xcodes >/dev/null
           sudo chmod +x /usr/local/bin/xcodes
