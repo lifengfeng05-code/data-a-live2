@@ -1,0 +1,151 @@
+--- a/osfmk/ipc/ipc_kmsg.c
++++ b/osfmk/ipc/ipc_kmsg.c
+@@ -2850,6 +2850,125 @@
+ 	return MACH_MSG_SUCCESS;
+ }
+ 
++#if defined(PANDORA)
++#include <pexpert/pexpert.h>
++/*
++ * 0460: remember the mach messages that carry a service name, print them at shutdown.
++ *
++ * No printing happens here (ipc_kmsg_send runs under IPC locks; printing from it panicked earlier), and the
++ * body scan only trusts a message size in [40, 2048]: a kmsg whose header is still being built can carry an
++ * absurd size, and trusting it read unmapped memory and crashed the boot at 37.5 s. One record per distinct
++ * name, so SpringBoard-era traffic is not crowded out by early notifyd/logd messages.
++ */
++#define PANDORA_IPC_SVC_SLOTS  96
++#define PANDORA_IPC_SVC_TEXT   112
++#define PANDORA_IPC_SVC_SCAN   2048
++
++static struct {
++	uint32_t id;
++	uint32_t size;
++	uintptr_t remote;
++	uintptr_t local;
++	char     text[PANDORA_IPC_SVC_TEXT];
++} pandora_ipc_svc[PANDORA_IPC_SVC_SLOTS];
++static volatile uint32_t pandora_ipc_svc_head;
++static volatile unsigned long long pandora_ipc_svc_calls;
++static volatile unsigned long long pandora_ipc_svc_skipped;
++
++static int
++pandora_ipcwatch_on(void)
++{
++	static int on = -2;
++	if (on == -2) {
++		on = 0;
++		PE_parse_boot_argn("pandora_ipcwatch", &on, sizeof(on));
++	}
++	return on;
++}
++
++static int
++pandora_ipc_svc_seen(const char *text)
++{
++	for (uint32_t i = 0; i < pandora_ipc_svc_head; i++) {
++		const char *a = pandora_ipc_svc[i].text;
++		const char *b = text;
++		while (*a != 0 && *a == *b) {
++			a++;
++			b++;
++		}
++		if (*a == 0 && *b == 0) {
++			return 1;
++		}
++	}
++	return 0;
++}
++
++void
++pandora_ipc_svc_flush(void)
++{
++	uint32_t n = pandora_ipc_svc_head;
++	printf("PANDORA IPCSUM: %llu sends, %u named, %llu unusable\n",
++	    pandora_ipc_svc_calls, n, pandora_ipc_svc_skipped);
++	for (uint32_t i = 0; i < n && i < PANDORA_IPC_SVC_SLOTS; i++) {
++		printf("PANDORA IPCSVC: id %u size %u r %p l %p: %s\n",
++		    pandora_ipc_svc[i].id, pandora_ipc_svc[i].size,
++		    (void *)pandora_ipc_svc[i].remote, (void *)pandora_ipc_svc[i].local,
++		    pandora_ipc_svc[i].text);
++	}
++}
++
++static void
++pandora_ipc_svc_record(mach_msg_header_t *hdr)
++{
++	const uint8_t *p = (const uint8_t *)hdr;
++	size_t limit, want, at = 0;
++	uint32_t slot;
++
++	if (!pandora_ipcwatch_on() || hdr == NULL) {
++		return;
++	}
++	pandora_ipc_svc_calls++;
++	if (hdr->msgh_size < 40 || hdr->msgh_size > PANDORA_IPC_SVC_SCAN) {
++		pandora_ipc_svc_skipped++;
++		return;
++	}
++	if (pandora_ipc_svc_head >= PANDORA_IPC_SVC_SLOTS) {
++		return;
++	}
++	limit = hdr->msgh_size;
++	for (size_t i = 0; i + 4 <= limit; i++) {
++		if (p[i] == 'c' && p[i + 1] == 'o' && p[i + 2] == 'm' && p[i + 3] == '.') {
++			at = i;
++			break;
++		}
++	}
++	if (at == 0) {
++		return;
++	}
++	want = limit - at;
++	if (want > PANDORA_IPC_SVC_TEXT - 1) {
++		want = PANDORA_IPC_SVC_TEXT - 1;
++	}
++	slot = pandora_ipc_svc_head;
++	memcpy(pandora_ipc_svc[slot].text, p + at, want);
++	pandora_ipc_svc[slot].text[want] = 0;
++	for (size_t i = 0; i < want; i++) {
++		char c = pandora_ipc_svc[slot].text[i];
++		if (c < 32 || c > 126) {
++			pandora_ipc_svc[slot].text[i] = '.';
++		}
++	}
++	if (pandora_ipc_svc_seen(pandora_ipc_svc[slot].text)) {
++		return;
++	}
++	pandora_ipc_svc[slot].id = hdr->msgh_id;
++	pandora_ipc_svc[slot].size = hdr->msgh_size;
++	pandora_ipc_svc[slot].remote = (uintptr_t)hdr->msgh_remote_port;
++	pandora_ipc_svc[slot].local = (uintptr_t)hdr->msgh_local_port;
++	pandora_ipc_svc_head = slot + 1;
++}
++#endif /* PANDORA */
++
+ /*
+  *	Routine:	ipc_kmsg_send
+  *	Purpose:
+@@ -2899,6 +3018,9 @@
+ #endif /* IMPORTANCE_INHERITANCE */
+ 
+ 	hdr = ikm_header(kmsg);
++#if defined(PANDORA)
++	pandora_ipc_svc_record(hdr);
++#endif
+ 	/* don't allow the creation of a circular loop */
+ 	if (hdr->msgh_bits & MACH_MSGH_BITS_CIRCULAR) {
+ 		ipc_kmsg_destroy(kmsg, IPC_KMSG_DESTROY_ALL);
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -2154,6 +2154,10 @@
+ 		for (int i = 0; i < 100000 && (ufs_rd(REG_UTRLDBR) & 1); i++) {
+ 			delay(1);
+ 		}
++#if defined(PANDORA)
++		extern void pandora_ipc_svc_flush(void);
++		pandora_ipc_svc_flush();
++#endif
+ 		printf("PANDORA: restart type %u, final log flush %d\n", type, pl_flush());
+ 		(void)pl_flush();
+ 	}
