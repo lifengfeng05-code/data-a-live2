@@ -1,0 +1,71 @@
+--- a/osfmk/ipc/ipc_kmsg.c
++++ b/osfmk/ipc/ipc_kmsg.c
+@@ -2850,6 +2850,58 @@
+ 	return MACH_MSG_SUCCESS;
+ }
+ 
++#if defined(PANDORA)
++#include <pexpert/pexpert.h>      /* PE_parse_boot_argn */
++/*
++ * 0456: what does the mach traffic actually look like?
++ *
++ * 0455 filtered on msgh_local_port != MACH_PORT_NULL and stayed silent on hardware, so the reply port is not
++ * where the header says on this platform. This version prints the first 120 sends unconditionally (bits, size,
++ * remote and local port, id, 200 bytes of payload as text) plus a running total every 2000 sends, behind
++ * pandora_ipcwatch=1.
++ */
++static int
++pandora_ipcwatch_on(void)
++{
++	static int on = -1;
++	if (on < 0) {
++		on = 0;
++		PE_parse_boot_argn("pandora_ipcwatch", &on, sizeof(on));
++	}
++	return on;
++}
++
++static void
++pandora_ipcwatch_kmsg(mach_msg_header_t *hdr)
++{
++	static unsigned seen, logged;
++	char buf[201];
++	if (!pandora_ipcwatch_on() || hdr == NULL) {
++		return;
++	}
++	seen++;
++	if ((seen % 2000) == 0) {
++		printf("PANDORA IPCCOUNT: %u sends so far\n", seen);
++	}
++	if (logged >= 120 || hdr->msgh_size < 32) {
++		return;
++	}
++	size_t total = hdr->msgh_size;
++	size_t want = total < 200 ? total : 200;
++	memcpy(buf, hdr, want);
++	buf[want] = 0;
++	for (size_t i = 0; i < want; i++) {
++		if (buf[i] < 32 || buf[i] > 126) {
++			buf[i] = '.';
++		}
++	}
++	logged++;
++	printf("PANDORA IPC3: bits %#x size %u r %u l %u id %u: %s\n",
++	    hdr->msgh_bits, (unsigned)total, hdr->msgh_remote_port, hdr->msgh_local_port,
++	    hdr->msgh_id, buf);
++}
++#endif /* PANDORA */
++
+ /*
+  *	Routine:	ipc_kmsg_send
+  *	Purpose:
+@@ -2899,6 +2951,9 @@
+ #endif /* IMPORTANCE_INHERITANCE */
+ 
+ 	hdr = ikm_header(kmsg);
++#if defined(PANDORA)
++	pandora_ipcwatch_kmsg(hdr);
++#endif
+ 	/* don't allow the creation of a circular loop */
+ 	if (hdr->msgh_bits & MACH_MSGH_BITS_CIRCULAR) {
+ 		ipc_kmsg_destroy(kmsg, IPC_KMSG_DESTROY_ALL);
