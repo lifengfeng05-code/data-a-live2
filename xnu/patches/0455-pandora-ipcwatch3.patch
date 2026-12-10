@@ -1,0 +1,66 @@
+--- a/osfmk/ipc/ipc_kmsg.c
++++ b/osfmk/ipc/ipc_kmsg.c
+@@ -2850,6 +2850,53 @@
+ 	return MACH_MSG_SUCCESS;
+ }
+ 
++#if defined(PANDORA)
++#include <pexpert/pexpert.h>      /* PE_parse_boot_argn: ipc_kmsg.c does not include pexpert */
++/*
++ * 0455: which service is a synchronous mach call waiting for?
++ *
++ * mach_msg_overwrite_trap never runs for platform binaries ("Platform binaries must use mach_msg2_trap()"),
++ * so the trace moved here, to the send path both traps share. Messages that carry a reply port are the
++ * synchronous ones, and XPC puts the mach service name in the payload as plain text. Behind
++ * pandora_ipcwatch=1, 200 lines per boot.
++ */
++static int
++pandora_ipcwatch_on(void)
++{
++	static int on = -1;
++	if (on < 0) {
++		on = 0;
++		PE_parse_boot_argn("pandora_ipcwatch", &on, sizeof(on));
++	}
++	return on;
++}
++
++static void
++pandora_ipcwatch_kmsg(ipc_kmsg_t kmsg, mach_msg_header_t *hdr)
++{
++	static unsigned logged;
++	char buf[257];
++	if (!pandora_ipcwatch_on() || logged >= 200) {
++		return;
++	}
++	if (hdr->msgh_local_port == MACH_PORT_NULL) {
++		return;                 /* no reply port: one-way send, nobody can be waiting on it */
++	}
++	size_t total = kmsg->ikm_size;
++	size_t want = total < 256 ? total : 256;
++	memcpy(buf, hdr, want);
++	buf[want] = 0;
++	for (size_t i = 0; i < want; i++) {
++		if (buf[i] < 32 || buf[i] > 126) {
++			buf[i] = '.';
++		}
++	}
++	logged++;
++	printf("PANDORA IPC2: id %u size %u local %u: %s\n",
++	    hdr->msgh_id, (unsigned)total, hdr->msgh_local_port, buf);
++}
++#endif /* PANDORA */
++
+ /*
+  *	Routine:	ipc_kmsg_send
+  *	Purpose:
+@@ -2899,6 +2946,9 @@
+ #endif /* IMPORTANCE_INHERITANCE */
+ 
+ 	hdr = ikm_header(kmsg);
++#if defined(PANDORA)
++	pandora_ipcwatch_kmsg(kmsg, hdr);
++#endif
+ 	/* don't allow the creation of a circular loop */
+ 	if (hdr->msgh_bits & MACH_MSGH_BITS_CIRCULAR) {
+ 		ipc_kmsg_destroy(kmsg, IPC_KMSG_DESTROY_ALL);
