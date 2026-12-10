@@ -1,0 +1,69 @@
+--- a/osfmk/ipc/ipc_kmsg.c
++++ b/osfmk/ipc/ipc_kmsg.c
+@@ -2850,6 +2850,56 @@
+ 	return MACH_MSG_SUCCESS;
+ }
+ 
++#if defined(PANDORA)
++#include <pexpert/pexpert.h>      /* PE_parse_boot_argn */
++/*
++ * 0457: does the hook run, and does the boot argument parse?
++ *
++ * Counts every entry to ipc_kmsg_send before any filter and reports the count together with the parsed
++ * pandora_ipcwatch value at 1, 100, 1000 and 10000. Once the flag is known good, the first 120 messages are
++ * dumped as text so the XPC service name becomes visible.
++ */
++static int
++pandora_ipcwatch_on(void)
++{
++	static int on = -2;
++	if (on == -2) {
++		on = 0;
++		PE_parse_boot_argn("pandora_ipcwatch", &on, sizeof(on));
++	}
++	return on;
++}
++
++static void
++pandora_ipcwatch_kmsg(mach_msg_header_t *hdr)
++{
++	static unsigned long long calls;
++	static unsigned logged;
++	char buf[201];
++	calls++;
++	if (calls == 1 || calls == 100 || calls == 1000 || calls == 10000) {
++		printf("PANDORA IPCHOOK: calls %llu watch %d size %u bits %#x\n",
++		    calls, pandora_ipcwatch_on(), hdr ? hdr->msgh_size : 0, hdr ? hdr->msgh_bits : 0);
++	}
++	if (pandora_ipcwatch_on() == 0 || hdr == NULL || logged >= 120 || hdr->msgh_size < 32) {
++		return;
++	}
++	size_t total = hdr->msgh_size;
++	size_t want = total < 200 ? total : 200;
++	memcpy(buf, hdr, want);
++	buf[want] = 0;
++	for (size_t i = 0; i < want; i++) {
++		if (buf[i] < 32 || buf[i] > 126) {
++			buf[i] = '.';
++		}
++	}
++	logged++;
++	printf("PANDORA IPC3: bits %#x size %u r %u l %u id %u: %s\n",
++	    hdr->msgh_bits, (unsigned)total, hdr->msgh_remote_port, hdr->msgh_local_port,
++	    hdr->msgh_id, buf);
++}
++#endif /* PANDORA */
++
+ /*
+  *	Routine:	ipc_kmsg_send
+  *	Purpose:
+@@ -2899,6 +2949,9 @@
+ #endif /* IMPORTANCE_INHERITANCE */
+ 
+ 	hdr = ikm_header(kmsg);
++#if defined(PANDORA)
++	pandora_ipcwatch_kmsg(hdr);
++#endif
+ 	/* don't allow the creation of a circular loop */
+ 	if (hdr->msgh_bits & MACH_MSGH_BITS_CIRCULAR) {
+ 		ipc_kmsg_destroy(kmsg, IPC_KMSG_DESTROY_ALL);
